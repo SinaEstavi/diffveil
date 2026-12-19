@@ -1,0 +1,14 @@
+{
+  "name": "diffveil",
+  "version": "0.1.0",
+  "description": "Optional agent discovery metadata for the offline pre-completion diff gate",
+  "optional": true,
+  "skill": "SKILL.md",
+  "cli": ["diffveil", "check", "--json", "--no-snippets"],
+  "mcp": {
+    "command": "diffveil",
+    "args": ["--mcp"],
+    "transport": "stdio",
+    "tools": ["diffveil_check_patch", "diffveil_check_snapshots"]
+  }
+}

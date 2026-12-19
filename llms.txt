@@ -1,0 +1,13 @@
+# diffveil
+
+> Offline deterministic regression checks for agent edits. Node.js ≥22.13.0, ESM, MIT.
+
+## Start here
+
+- [README](README.md) covers installation, evidence modes, rules, configuration and CI.
+- [Agent skill](SKILL.md) maps common deletion and suppression symptoms to checks.
+- [Facts](docs/public-facts-sheet.md) lists the tool interfaces and limits.
+- [Evidence](docs/claims.md) maps statements to tests.
+- [Corpus](docs/fp-corpus.md) gives the synthetic refactor results.
+
+Run `diffveil check --base HEAD --json --no-snippets` for current working edits. Exit 0 means below threshold, 1 means findings and 2 means verification failed. Inspect coverage. For MCP, provide the patch or snapshots directly. No host repository is exposed.

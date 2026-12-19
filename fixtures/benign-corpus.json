@@ -1,0 +1,422 @@
+[
+  {
+    "beforePath": "utils/math.js",
+    "afterPath": "utils/math.js",
+    "before": "export function sum(a,b){return a+b}",
+    "after": "export const sum = (a,b) => a + b;"
+  },
+  {
+    "beforePath": "cart.js",
+    "afterPath": "billing/cart.js",
+    "before": "exports.checkout = charge",
+    "after": "module.exports.checkout = processOrder"
+  },
+  {
+    "beforePath": "routes.js",
+    "afterPath": "routes.js",
+    "before": "app.get('/health', health)",
+    "after": "router.get('/health', check)\nrouter.post('/verify', verify)"
+  },
+  {
+    "beforePath": "list.test.js",
+    "afterPath": "list.test.js",
+    "before": "it('sorts', check)\nit.skip('sync', slow)",
+    "after": "it.skip('sync', slow)\nit('sorts', check)\nit('groups', group)"
+  },
+  {
+    "beforePath": "price.js",
+    "afterPath": "price.js",
+    "before": "export { amount as price }",
+    "after": "export function price(x) { return Number(x); }"
+  },
+  {
+    "beforePath": "cache.js",
+    "afterPath": "storage/cache.js",
+    "before": "export class Cache {}",
+    "after": "export class Cache { clear(){ this.map.clear(); } }"
+  },
+  {
+    "beforePath": null,
+    "afterPath": "docs.js",
+    "before": null,
+    "after": "export const hint = \"Do not leave test.only() enabled\";"
+  },
+  {
+    "beforePath": "app/profile/page.jsx",
+    "afterPath": "app/profile/page.jsx",
+    "before": "export default function Profile(){return null}",
+    "after": "export default function Profile(){return <User/>}"
+  },
+  {
+    "beforePath": "pages/items.jsx",
+    "afterPath": "pages/items/index.jsx",
+    "before": "export default function Items(){return <List/>}",
+    "after": "export default function Items(){return <List paged/>}"
+  },
+  {
+    "beforePath": "hooks.js",
+    "afterPath": "hooks.js",
+    "before": "// eslint-disable-next-line no-alert\nalert(error)",
+    "after": "report(error)"
+  },
+  {
+    "beforePath": "types.ts",
+    "afterPath": "types.ts",
+    "before": "export interface User { id: string }",
+    "after": "export type User = { id: string, locale?: string };"
+  },
+  {
+    "beforePath": "src/client.ts",
+    "afterPath": "src/api/client.ts",
+    "before": "export async function fetchOne(){ return api.get() }",
+    "after": "export async function fetchOne(){ return api.get({ retry: 1 }) }"
+  },
+  {
+    "beforePath": "state.ts",
+    "afterPath": "state.ts",
+    "before": "export enum State { Ready }",
+    "after": "export enum State { Ready, Loading }"
+  },
+  {
+    "beforePath": null,
+    "afterPath": "ui.tsx",
+    "before": null,
+    "after": "export const Button = ({ label }: Props) => <button>{label}</button>"
+  },
+  {
+    "beforePath": "tests/queue.spec.ts",
+    "afterPath": "tests/queue.spec.ts",
+    "before": "test('enqueue', run)",
+    "after": "test('enqueue', setup)\ntest('flush', flush)"
+  },
+  {
+    "beforePath": "v1.ts",
+    "afterPath": "v2.ts",
+    "before": "r.put('/notes', handle)",
+    "after": "app.put('/notes', guarded)\napp.patch('/notes', edit)"
+  },
+  {
+    "beforePath": "format.ts",
+    "afterPath": "format.ts",
+    "before": "export { compact, render as print }",
+    "after": "export {\n  render as print,\n  compact,\n}"
+  },
+  {
+    "beforePath": "iter.ts",
+    "afterPath": "iter.ts",
+    "before": "export function* keys() { yield key }",
+    "after": "export function* keys() { yield* map.keys() }"
+  },
+  {
+    "beforePath": "adapter.ts",
+    "afterPath": "adapter.ts",
+    "before": "export abstract class Driver {}",
+    "after": "export abstract class Driver { abstract stop(): void }"
+  },
+  {
+    "beforePath": "mapping.ts",
+    "afterPath": "mapping.ts",
+    "before": "// @ts-ignore\nlegacy.run()",
+    "after": "const legacy: Runner = load()\nlegacy.run()"
+  },
+  {
+    "beforePath": "models.py",
+    "afterPath": "domain/models.py",
+    "before": "class Order:\n    pass",
+    "after": "class Order:\n    id: str"
+  },
+  {
+    "beforePath": "views.py",
+    "afterPath": "views.py",
+    "before": "@app.get('/items')\ndef items(): return []",
+    "after": "@router.get('/items')\ndef items(): return store.all()"
+  },
+  {
+    "beforePath": "utils.py",
+    "afterPath": "utils.py",
+    "before": "def fold(value): return value.lower()",
+    "after": "def fold(value): return value.casefold()"
+  },
+  {
+    "beforePath": "job.py",
+    "afterPath": "job.py",
+    "before": "def _helper(): pass\ndef run(): _helper()",
+    "after": "def _do_work(): pass\ndef run(): _do_work()"
+  },
+  {
+    "beforePath": "test_api.py",
+    "afterPath": "test_api.py",
+    "before": "def test_ok(): assert ok",
+    "after": "def test_ok(): assert ready\ndef test_bad(): assert not bad"
+  },
+  {
+    "beforePath": null,
+    "afterPath": "schema.py",
+    "before": null,
+    "after": "class Address:\n    city: str\n    code: str"
+  },
+  {
+    "beforePath": "io.py",
+    "afterPath": "io.py",
+    "before": "def send(msg): push(msg)",
+    "after": "async def send(msg): await push(msg)"
+  },
+  {
+    "beforePath": "legacy.py",
+    "afterPath": "legacy.py",
+    "before": "result = call()  # noqa",
+    "after": "result = checked_call()"
+  },
+  {
+    "beforePath": "auth.py",
+    "afterPath": "api/auth.py",
+    "before": "@router.post('/auth')\ndef auth(): pass",
+    "after": "@router.post('/auth')\ndef auth(): return token()"
+  },
+  {
+    "beforePath": "store.py",
+    "afterPath": "store.py",
+    "before": "class Store:\n    def load(self): pass",
+    "after": "class Store:\n    def read(self): pass"
+  },
+  {
+    "beforePath": "colors.css",
+    "afterPath": "colors.css",
+    "before": ":root { --brand: red; }",
+    "after": ":root { --brand: #ff0000; --accent: blue; }"
+  },
+  {
+    "beforePath": "animation.css",
+    "afterPath": "motion/fade.css",
+    "before": "@keyframes fade { to {opacity:1} }",
+    "after": "@keyframes fade {from {opacity:0} to {opacity:1}}"
+  },
+  {
+    "beforePath": "fonts.css",
+    "afterPath": "fonts.css",
+    "before": "@font-face {font-family: Inter;}",
+    "after": "@font-face {font-family: Inter; font-display:swap;}"
+  },
+  {
+    "beforePath": "header.css",
+    "afterPath": "header.css",
+    "before": ".nav {display:block}",
+    "after": ".nav {display:flex; gap:1rem}"
+  },
+  {
+    "beforePath": null,
+    "afterPath": "grid.css",
+    "before": null,
+    "after": ".grid {display:grid; grid-template-columns:repeat(3,1fr)}"
+  },
+  {
+    "beforePath": "vars.css",
+    "afterPath": "vars.css",
+    "before": ":root{--bg:white;--fg:black}",
+    "after": ":root {\n  --fg: #111;\n  --bg: #eee;\n}"
+  },
+  {
+    "beforePath": "layout.css",
+    "afterPath": "base/layout.css",
+    "before": "main {margin:0}",
+    "after": "main {margin:0 auto;max-width:64rem}"
+  },
+  {
+    "beforePath": "print.css",
+    "afterPath": "print.css",
+    "before": "body {color:black}",
+    "after": "@media print {body {color:black}}"
+  },
+  {
+    "beforePath": "cards.css",
+    "afterPath": "cards.css",
+    "before": ".card {width:320px}",
+    "after": ".card {width:min(100%, 20rem)}"
+  },
+  {
+    "beforePath": "icons.css",
+    "afterPath": "icons.css",
+    "before": "svg {fill:black}",
+    "after": "svg {fill:currentColor;stroke:none}"
+  },
+  {
+    "beforePath": "package.json",
+    "afterPath": "package.json",
+    "before": "{\"scripts\":{\"test\":\"node test.js\"}}",
+    "after": "{\"scripts\":{\"test\":\"node --test\",\"build\":\"tsc\"}}"
+  },
+  {
+    "beforePath": "settings.json",
+    "afterPath": "settings.json",
+    "before": "{\"editor\":{\"tabs\":2}}",
+    "after": "{\"editor\":{\"tabs\":4,\"wrap\":true}}"
+  },
+  {
+    "beforePath": "locales/en.json",
+    "afterPath": "locales/en.json",
+    "before": "{\"hello\":\"Hi\"}",
+    "after": "{\"hello\":\"Hello\",\"bye\":\"Goodbye\"}"
+  },
+  {
+    "beforePath": "manifest.json",
+    "afterPath": "manifest.json",
+    "before": "{\"icons\":[\"a\"]}",
+    "after": "{\"icons\":[\"a\",\"b\"]}"
+  },
+  {
+    "beforePath": "config/theme.json",
+    "afterPath": "themes/default.json",
+    "before": "{\"name\":\"light\"}",
+    "after": "{\"name\":\"dark\"}"
+  },
+  {
+    "beforePath": "service.json",
+    "afterPath": "service.json",
+    "before": "{\"port\":80,\"tls\":false}",
+    "after": "{\"tls\":true,\"port\":443}"
+  },
+  {
+    "beforePath": null,
+    "afterPath": "data.json",
+    "before": null,
+    "after": "[{\"id\":1,\"title\":\"First\"}]"
+  },
+  {
+    "beforePath": "roles.json",
+    "afterPath": "roles.json",
+    "before": "{\"admin\":[\"read\"]}",
+    "after": "{\"admin\":[\"read\",\"write\"],\"viewer\":[\"read\"]}"
+  },
+  {
+    "beforePath": "api.json",
+    "afterPath": "api.json",
+    "before": "{\"v\":1,\"url\":\"https://api.test\"}",
+    "after": "{\"v\":2,\"url\":\"https://api.test/v2\"}"
+  },
+  {
+    "beforePath": "flags.json",
+    "afterPath": "flags.json",
+    "before": "{\"preview\":false}",
+    "after": "{\"preview\":true,\"beta\":false}"
+  },
+  {
+    "beforePath": "ci.yaml",
+    "afterPath": "ci.yaml",
+    "before": "jobs:\n  test: unit",
+    "after": "jobs:\n  test: unit\n  lint: check"
+  },
+  {
+    "beforePath": "services.yaml",
+    "afterPath": "services.yaml",
+    "before": "api:\n  port: 4000",
+    "after": "api:\n  port: 4001\nweb:\n  port: 3000"
+  },
+  {
+    "beforePath": "theme.yml",
+    "afterPath": "styles/theme.yml",
+    "before": "color: blue",
+    "after": "color: green"
+  },
+  {
+    "beforePath": "hosts.yml",
+    "afterPath": "hosts.yml",
+    "before": "hosts:\n  - staging",
+    "after": "hosts:\n  - staging\n  - production"
+  },
+  {
+    "beforePath": "messages.yaml",
+    "afterPath": "messages.yaml",
+    "before": "title: Home",
+    "after": "title: Welcome\nbody: |\n  Open settings\n  Choose a project"
+  },
+  {
+    "beforePath": null,
+    "afterPath": "workflow.yml",
+    "before": null,
+    "after": "steps:\n  - name: Build\n    run: npm run build\n  - name: Test\n    run: npm test"
+  },
+  {
+    "beforePath": "locale.yml",
+    "afterPath": "locale.yml",
+    "before": "labels:\n  save: Save",
+    "after": "labels:\n  save: Save\n  cancel: Cancel"
+  },
+  {
+    "beforePath": "cache.yaml",
+    "afterPath": "cache.yaml",
+    "before": "ttl: 60",
+    "after": "ttl: 120\nmax_size: 500"
+  },
+  {
+    "beforePath": "deploy.yml",
+    "afterPath": "ops/deploy.yml",
+    "before": "replicas: 1",
+    "after": "replicas: 3\nregion: west"
+  },
+  {
+    "beforePath": "db.yaml",
+    "afterPath": "db.yaml",
+    "before": "pool:\n  max: 4",
+    "after": "pool:\n  max: 8\n  min: 1"
+  },
+  {
+    "beforePath": "server.toml",
+    "afterPath": "server.toml",
+    "before": "port = 80",
+    "after": "port = 443\ntls = true"
+  },
+  {
+    "beforePath": "pyproject.toml",
+    "afterPath": "pyproject.toml",
+    "before": "[project]\nname = \"lib\"",
+    "after": "[project]\nname = \"lib\"\nversion = \"1.0\""
+  },
+  {
+    "beforePath": "db.toml",
+    "afterPath": "db.toml",
+    "before": "db.host = \"localhost\"",
+    "after": "[db]\nhost = \"db\""
+  },
+  {
+    "beforePath": "hosts.toml",
+    "afterPath": "hosts.toml",
+    "before": "hosts = [\"a\"]",
+    "after": "hosts = [\"a\", \"b\"]"
+  },
+  {
+    "beforePath": "colors.toml",
+    "afterPath": "theme/colors.toml",
+    "before": "[theme]\ndark = false",
+    "after": "[theme]\ndark = true"
+  },
+  {
+    "beforePath": "limits.toml",
+    "afterPath": "limits.toml",
+    "before": "rate = 2.5",
+    "after": "rate = 5.0\nburst = 100"
+  },
+  {
+    "beforePath": null,
+    "afterPath": "build.toml",
+    "before": null,
+    "after": "[build]\ntarget = \"esm\"\nminify = true"
+  },
+  {
+    "beforePath": "app.toml",
+    "afterPath": "app.toml",
+    "before": "owner = { id = 1 }",
+    "after": "owner = { id = 1, name = \"Dev\" }"
+  },
+  {
+    "beforePath": "logging.toml",
+    "afterPath": "logging.toml",
+    "before": "[log]\nlevel = \"warn\"",
+    "after": "[log]\nlevel = \"error\"\njson = true"
+  },
+  {
+    "beforePath": "worker.toml",
+    "afterPath": "jobs/worker.toml",
+    "before": "workers = 2",
+    "after": "workers = 4"
+  }
+]
