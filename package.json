@@ -1,0 +1,68 @@
+{
+  "name": "diffveil",
+  "version": "0.1.0",
+  "description": "Zero-dependency deterministic pre-completion diff and silent-regression gate for AI coding agents with Claude Code Stop hook, SARIF 2.1.0, and stdio MCP server.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Sina Estavi",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SinaEstavi/diffveil.git"
+  },
+  "homepage": "https://sinaestavi.com/lab/",
+  "bugs": {
+    "url": "https://github.com/SinaEstavi/diffveil/issues"
+  },
+  "keywords": [
+    "git-diff",
+    "coding-agent",
+    "claude-code",
+    "codex",
+    "regression",
+    "sarif",
+    "mcp",
+    "ci-gate",
+    "typescript",
+    "zero-dependencies"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "bin": {
+    "diffveil": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "docs",
+    "fixtures",
+    "bench",
+    "LICENSE",
+    "README.md",
+    "SKILL.md",
+    "agents.json",
+    "llms.txt",
+    "CITATION.cff",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsc && node --input-type=module -e \"import { chmodSync } from 'node:fs'; chmodSync('dist/cli.js', 0o755);\"",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "demo": "npm run build && node dist/cli.js demo",
+    "bench": "npm run build && node bench/run.mjs",
+    "prepublishOnly": "npm run typecheck && npm test"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
