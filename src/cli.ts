@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
 import { checkPatch, checkSnapshots } from "./check.js";
-import { VERSION, ensure, record, validateFiles, type RepoOptions, type Report, type Severity } from "./types.js";
+import { VERSION, ensure, rank, record, validateFiles, type RepoOptions, type Report, type Severity } from "./types.js";
 import { formatSarif, formatText, printable } from "./format.js";
 
 const usage = [
@@ -115,7 +115,7 @@ async function main(): Promise<number> {
       if (hook) {
         const block = !active && report.status === "fail";
         if (report.findings.length) {
-          const ordered = [...report.findings].sort((a,b) => a.severity.localeCompare(b.severity));
+          const ordered = [...report.findings].sort((a,b) => rank[b.severity] - rank[a.severity]);
           const summary = ordered.slice(0, 5).map(f => printable(f.rule + " " + f.path + ":" + f.line + " " + f.message).slice(0, 240)).join("\n");
           warn((block ? "Fix or explicitly accept these findings before stopping" : "warning, allowing Stop") + "\n" + summary);
         }

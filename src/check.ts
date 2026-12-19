@@ -3,13 +3,14 @@ import { ensure, rank, RULES, VERSION, validateFiles, type FilePair, type Findin
 import { parseUnifiedDiff, type Change } from "./patch.js";
 import { validateOptions, denied } from "./options.js";
 import { linesOf, deletedLines } from "./ratio.js";
-import { fileRoute, signals, testFile, type Signal } from "./signals.js";
+import { fileRoute, generated, signals, testFile, type Signal } from "./signals.js";
 import { jsonKind, parseJson, reductions } from "./json.js";
 import { tomlSubset, yamlLite } from "./lint.js";
 
 const checks = ["symbols", "routes", "styles", "config-keys", "suppressions", "debug",
   "scope", "whole-file-delete-ratio", "file-deletion", "whole-file-syntax", "tests"];
 const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+const conflictEdge = /^(?:<{7}|>{7})(?: |$)/;
 
 export function evaluate(files: Change[], options: Options, mode: Mode): Report {
   validateOptions(options);
@@ -38,6 +39,7 @@ export function evaluate(files: Change[], options: Options, mode: Mode): Report 
   for (const file of files) {
     const { beforePath: from, afterPath: to, before, after, hunks } = file;
     const path = (to ?? from)!;
+    const isGenerated = generated.test(path);
     const rename = !!(from && to && from !== to);
     const partial = !!(hunks && from && to);
     const old = hunks ? hunks.flatMap(h => h.before) : linesOf(before);
@@ -47,7 +49,7 @@ export function evaluate(files: Change[], options: Options, mode: Mode): Report 
     for (const p of new Set([from, to])) if (p && outside(p)) emit("DV007", "error", p);
     if (partial) {
       unavailable.add("whole-file-syntax");
-      if (jsonKind(path) || path.endsWith(".toml")) unavailable.add("config-keys");
+      if (!isGenerated && (jsonKind(path) || path.endsWith(".toml"))) unavailable.add("config-keys");
     }
     const a = signals(from ?? path, old, oldNums), b = signals(path, next, nextNums);
     // Multiple @font-face blocks can coexist without a distinct symbol name.
@@ -80,8 +82,8 @@ export function evaluate(files: Change[], options: Options, mode: Mode): Report 
     }
     netTests += b.tests - a.tests;
     if (a.tests > b.tests && to && !lostTest) lostTest = { path, line: a.testLine };
-    for (const [i, line] of next.entries()) {
-      if (/^(?:<{7}|={7}|>{7})(?: |$)/.test(line)) {
+    if (next.some(line => conflictEdge.test(line))) for (const [i, line] of next.entries()) {
+      if (conflictEdge.test(line) || /^={7}(?: |$)/.test(line)) {
         emit("DV010", "error", path, nextNums?.[i] ?? i + 1, "conflict marker", line);
       }
     }
@@ -92,11 +94,11 @@ export function evaluate(files: Change[], options: Options, mode: Mode): Report 
       try {
         if (to) parsed = parseJson(after!, kind === "jsonc");
       } catch (e) {
-        if (from && jsonKind(from)) unavailable.add("config-keys");
+        if (!isGenerated && from && jsonKind(from)) unavailable.add("config-keys");
         emit("DV010", "error", path, 1, e instanceof SyntaxError ? "Invalid " + kind.toUpperCase() : (e as Error).message);
         continue;
       }
-      if (from && jsonKind(from)) {
+      if (!isGenerated && from && jsonKind(from)) {
         try { previous = parseJson(before!, jsonKind(from) === "jsonc"); }
         catch { unavailable.add("config-keys"); continue; }
         reductions(previous, parsed, (key, array) =>
@@ -107,13 +109,13 @@ export function evaluate(files: Change[], options: Options, mode: Mode): Report 
         if (unsupported) unavailable.add("toml-subset");
         emit("DV010", unsupported ? "info" : "warn", path, n, msg, next[n - 1]);
       });
-      if (!keys && from?.endsWith(".toml")) unavailable.add("config-keys");
-      if (keys && from?.endsWith(".toml")) {
+      if (!isGenerated && from?.endsWith(".toml")) {
+        if (!keys) { unavailable.add("config-keys"); continue; }
         const previous = tomlSubset(old, () => {});
         if (!previous) unavailable.add("config-keys");
         else for (const key of previous) if (!keys.has(key)) emit("DV004", "warn", path, 1, key);
       }
-    } else if (/\.ya?ml$/i.test(path)) {
+    } else if (!isGenerated && /\.ya?ml$/i.test(path)) {
       yamlLite(next, (n, msg) => emit("DV010", "warn", path, n, msg, next[n - 1]));
     }
   }

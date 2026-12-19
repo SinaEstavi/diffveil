@@ -6,6 +6,7 @@ import { evaluate } from "./check.js";
 import { decode, loadConfig, maxBytes, readBeneath } from "./io.js";
 import { DiffveilError, ensure, safePath, validateFiles, type FilePair, type RepoOptions, type Report } from "./types.js";
 
+const gitRequirement = "Git >=2.44 with --no-lazy-fetch support required";
 const globals = [
   "--no-pager", "--no-replace-objects", "--no-lazy-fetch", "--no-optional-locks", "--literal-pathspecs",
   "-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + (process.platform === "win32" ? "NUL" : "/dev/null"),
@@ -27,6 +28,7 @@ function runner(cwd: string) {
         env: { PATH: process.env.PATH, HOME: process.env.HOME, LANG: "C", LC_ALL: "C", GIT_TERMINAL_PROMPT: "0" },
       });
     } catch {
+      if (args[0] === "--version") throw new DiffveilError(gitRequirement);
       throw new DiffveilError("Git " + args[0] + " failed. Check repository, refs, Git version and available history.");
     }
     return decode(data);
@@ -134,7 +136,7 @@ export function checkRepo(root: string, options: RepoOptions = {}): Report {
   const cwd = realpathSync(root);
   const probe = runner(cwd);
   const v = /^git version (\d+)\.(\d+)/.exec(probe("--version"));
-  ensure(v && (+v[1]! > 2 || (+v[1]! === 2 && +v[2]! >= 24)), "Git >=2.24 with safe global flags required");
+  ensure(v && (+v[1]! > 2 || (+v[1]! === 2 && +v[2]! >= 44)), gitRequirement);
   const top = verifiedRoot(cwd, probe);
   const git = runner(top);
   const settings = { ...loadConfig(top, config), ...policy };

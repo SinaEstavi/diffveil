@@ -102,8 +102,12 @@ test("Git errors, shallow unrelated history, missing refs, unsupported Git and i
   const result = run(["check","--base","older"],clone);
   assert.equal(result.status,2);
   assert.match(result.stderr,/merge-base/);
-  writeFileSync(join(root,"git"),"#!/bin/sh\necho 'git version 2.23.0'\n",{mode:0o755});
-  assert.equal(run(["check"],repo,"",{PATH:root}).status,2);
+  for (const probe of ["echo 'git version 2.43.0'", "exit 129"]) {
+    writeFileSync(join(root,"git"),"#!/bin/sh\n" + probe + "\n",{mode:0o755});
+    const old = run(["check"],repo,"",{PATH:root});
+    assert.equal(old.status,2);
+    assert.match(old.stderr,/Git >=2\.44.*--no-lazy-fetch/);
+  }
 });
 
 test("Git refuses symlinks, including a config link and a parent-directory replacement", t=>{
@@ -157,6 +161,15 @@ test("Claude Stop blocks first violation, never loops and warns on internal erro
   const error = stop(false,root);
   assert.equal(error.status,0);
   assert.match(error.stderr,/warning/);
+});
+
+test("Claude Stop lists errors and warnings before truncating informational findings", t=>{
+  const {repo,write,run} = fixture(t);
+  write("app.ts","// TODO FIXME XXX\nconsole.log(1)\ndebugger");
+  write("z.yaml","key: 1\nkey: 2");
+  const result = run(["hook","claude-stop","--base","main","--fail-on","warn"],repo,"{}");
+  assert.equal(result.status,2);
+  assert.match(result.stderr,/DV001.*DV010.*DV006/s);
 });
 
 test("Git worktree discovery handles nested paths and rejects a redirected root",t=>{

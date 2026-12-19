@@ -11,7 +11,7 @@ Run `npm test` from a development checkout. Each link points to the executable t
 | MCP framing and caller data only | [Stdio tests](../tests/mcp.test.mjs) | Spawned Node process with file access limited to dist and no child-process permission |
 | Report fields and SARIF output | [CLI tests](../tests/cli.test.mjs) and [engine tests](../tests/engine.test.mjs) | Assertions on the emitted subset of the [SARIF 2.1.0 schema](https://json.schemastore.org/sarif-2.1.0.json) |
 | Offline demo, install and import | [CLI tests](../tests/cli.test.mjs), demo parity and packed consumer | Local archive, empty npm cache, offline install |
-| Zero error findings on 70 benign examples | [Corpus methodology](fp-corpus.md) | Synthetic fixture result only |
+| Zero error findings on 71 benign examples | [Corpus methodology](fp-corpus.md) | Synthetic fixture result only |
 | Pure patch timings | [Benchmark script](../bench/run.mjs) and [measured run](../README.md#operational-limits-and-measurements) | Machine-specific timing excludes Git and process startup |
 
 The gate supplements a test suite. A pass can coexist with unavailable checks or findings below the configured threshold.

@@ -17,11 +17,13 @@ export function yamlLite(lines: string[], issue: Issue) {
       continue;
     }
     const list = /^-\s+/.exec(text);
-    const depth = indent.length + (list?.[0].length ?? 0);
-    if (depth > previous) {
-      if (!step) step = depth - previous;
-      else if (depth - previous !== step) issue(index + 1, "Inconsistent YAML indentation step");
-    } else if (depth && step && depth % step) issue(index + 1, "Inconsistent YAML indentation");
+    // Measure the step at the dash, then track the key column for nested fields.
+    const column = indent.length;
+    if (column > previous) {
+      if (!step) step = column - previous;
+      else if (column - previous !== step) issue(index + 1, "Inconsistent YAML indentation step");
+    } else if (column && step && column % step) issue(index + 1, "Inconsistent YAML indentation");
+    const depth = column + (list?.[0].length ?? 0);
     previous = depth;
     for (const level of levels.keys()) if (level > depth || (list && level >= depth)) levels.delete(level);
     if (!levels.has(depth)) levels.set(depth, new Set());

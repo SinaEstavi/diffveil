@@ -34,7 +34,7 @@ The demo intentionally shows a failing sample and exits 0. It needs only the bui
 | `diffveil check --snapshots changes.json` | Full before and after texts. Use null for the missing side |
 | `diffveil check --diff-file -` | Unified diff from stdin. Use a filename in place of `-` for a saved patch |
 
-Git mode tries `origin/HEAD`, `main`, then `master` when no base is supplied. Specify the base explicitly in CI and fetch enough history for a merge-base. Git ≥2.24 is required. The installed Git must also support the safety flags including `--no-lazy-fetch`. Unsupported Git builds fail closed.
+Git mode tries `origin/HEAD`, `main`, then `master` when no base is supplied. Specify the base explicitly in CI and fetch enough history for a merge-base. Git ≥2.44 with `--no-lazy-fetch` support is required. Unsupported Git builds fail closed.
 
 A patch contains only the supplied hunks. Diffveil reports `whole-file-delete-ratio` as unavailable, plus `whole-file-syntax` for partial files and `config-keys` for partial config changes. Conflict markers are still checked on visible lines. New files with complete hunks receive syntax checks. Use `--require-full` to exit 2 on incomplete evidence, including patch mode. Combined diffs and opaque binary patches are unsupported.
 
@@ -67,7 +67,7 @@ A patch contains only the supplied hunks. Diffveil reports `whole-file-delete-ra
 
 DV001–DV003 suppress matching re-additions across the change and ignore generated or vendor paths. Executable modifiers, suppressions and debug signals are skipped in Markdown, reStructuredText and AsciiDoc prose. These are lexical checks. An unrelated export with the same name can mask a deletion. Computed routes, multiline code, ambiguous comments, regexes and templates can escape detection. Tests that move between files can preserve the case count without preserving behavior. Run the project's tests too.
 
-**Configuration syntax.** JSON uses `JSON.parse` with a string-aware duplicate-key scan. JSONC additionally accepts comments and trailing commas in `*.jsonc`, `tsconfig*.json`, `.vscode/*.json` and `.claude/settings*.json`. TOML lint covers simple tables, bare dotted keys, one-line strings, decimal numbers, booleans, arrays and inline tables. Constructs such as arrays of tables, multiline strings and dates get an informational `not-validated` result. YAML lint-lite checks indentation tabs and step changes, duplicate sibling keys and unclosed scalar quotes on a line. It does not resolve schemas, anchors or aliases. Neither lint is a full parser.
+**Configuration syntax.** Generated and vendor paths skip DV004 and YAML lint. JSON syntax and duplicate-key checks still apply to files such as `package-lock.json`. JSON uses `JSON.parse` with a string-aware duplicate-key scan. JSONC additionally accepts comments and trailing commas in `*.jsonc`, `tsconfig*.json`, `.vscode/*.json` and `.claude/settings*.json`. TOML lint covers simple tables, bare dotted keys, one-line strings, decimal numbers, booleans, arrays and inline tables. Constructs such as arrays of tables, multiline strings and dates get an informational `not-validated` result. YAML lint-lite checks indentation tabs and step changes, duplicate sibling keys and unclosed scalar quotes on a line. It does not resolve schemas, anchors or aliases. Neither lint is a full parser.
 
 ### Set boundaries
 
@@ -95,13 +95,11 @@ Optional `.diffveil.json` at the Git root or current directory for file input ca
 
 ## CI and Claude Code
 
-Use a trusted installation and a policy file outside the proposed change. Pin both base and head. Keep the policy escalation comparison as a separate CI step in environments with `denytrace diff` installed and its inputs configured.
+Use a trusted installation and a policy file outside the proposed change. Set `BASE_SHA` and `HEAD_SHA` to the pinned commits and `TRUSTED_POLICY` to the policy file path.
 
 ```yaml
 - name: Check code regressions
   run: diffveil check --base "$BASE_SHA" --head "$HEAD_SHA" --require-full --config "$TRUSTED_POLICY" --no-snippets
-- name: Review agent permission changes
-  run: denytrace diff
 ```
 
 For Claude Code, configure a Stop command where `diffveil` is on PATH.
@@ -139,6 +137,6 @@ Run `diffveil --mcp` for newline-delimited JSON-RPC on stdin/stdout. Initialize 
 
 Git reads regular UTF-8 text, rejects symlinks and unsupported file types, and leaves the index untouched. It compares trees and the index using `-M50%` and hashes working files in Node to avoid clean filters. For unstaged moves to untracked paths it pairs matching content or at least 50% line overlap. This approximation can differ from Git. Raw working bytes include line-ending and filter differences. Use a stable checkout with trusted Git and PATH. Concurrent changes can invalidate any scan. Git subprocesses have a 15 second timeout and 64 MiB buffer. Input and comparison budgets fail closed when exceeded.
 
-`npm run bench` measured **1.122 ms median, 1.287 ms p95** on Node v26.7.0, macOS arm64, for one synthetic pure patch with 1,000 changed lines (500 removed and 500 added), 10 warmups and 100 timed samples. Git mode is dominated by Git subprocess cost and is outside that measurement. [The benign corpus](docs/fp-corpus.md) measured 0/70 error-level false positives. See [claim coverage](docs/claims.md) for test boundaries.
+`npm run bench` measured **1.122 ms median, 1.287 ms p95** on Node v26.7.0, macOS arm64, for one synthetic pure patch with 1,000 changed lines (500 removed and 500 added), 10 warmups and 100 timed samples. Git mode is dominated by Git subprocess cost and is outside that measurement. [The benign corpus](docs/fp-corpus.md) measured 0/71 error-level false positives. See [claim coverage](docs/claims.md) for test boundaries.
 
 by Sina Estavi · sinaestavi.com

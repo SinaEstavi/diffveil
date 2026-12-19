@@ -300,6 +300,12 @@
     "after": "{\"preview\":true,\"beta\":false}"
   },
   {
+    "beforePath": "package-lock.json",
+    "afterPath": "package-lock.json",
+    "before": "{\"lockfileVersion\":3,\"packages\":{\"node_modules/a\":{\"version\":\"1.0.0\",\"dependencies\":{\"b\":\"1.0.0\"}},\"node_modules/b\":{\"version\":\"1.0.0\"}}}",
+    "after": "{\"lockfileVersion\":3,\"packages\":{\"node_modules/a\":{\"version\":\"1.1.0\"}}}"
+  },
+  {
     "beforePath": "ci.yaml",
     "afterPath": "ci.yaml",
     "before": "jobs:\n  test: unit",

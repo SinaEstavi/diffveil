@@ -6,6 +6,6 @@ Sina Estavi's MIT-licensed pre-completion gate compares code and text configurat
 - **Outputs** — Human-readable findings, versioned JSON or SARIF 2.1.0. Eleven rule IDs span exported symbols, routes, styles, configuration, suppressions, scope, deletions and test changes.
 - **Interfaces** — CLI, synchronous Node library, Claude Code Stop hook and stdio MCP with two caller-data-only tools.
 - **Limits** — Lexical code heuristics, JSON and JSONC syntax checks, TOML subset and YAML lint-lite. Partial patches lack whole-file evidence. The Stop adapter warns and allows completion on internal errors.
-- **Measurement** — [70 benign snapshot pairs](fp-corpus.md), 0 pairs triggering an error. The [benchmark](../bench/run.mjs) measures only synthetic patch processing.
+- **Measurement** — [71 benign snapshot pairs](fp-corpus.md), 0 pairs triggering an error. The [benchmark](../bench/run.mjs) measures only synthetic patch processing.
 
 [Source repository](https://github.com/SinaEstavi/diffveil) · [Test evidence](claims.md) · [Sina Estavi](https://sinaestavi.com)

@@ -55,6 +55,16 @@ test("DV004 deep JSON, packages, array shrink, TOML table and dotted keys", () =
   assert.equal(toml[0].severity, "warn");
 });
 
+test("DV004 skips lockfile pruning while DV010 still validates lockfile JSON", () => {
+  const path = "package-lock.json";
+  const before = '{"packages":{"node_modules/a":{},"node_modules/b":{}}}';
+  const after = '{"packages":{"node_modules/a":{}}}';
+  assert.deepEqual(names(run(path, before, after), "DV004"), []);
+  assert.deepEqual(names(run(path, before, "{"), "DV010"), ["Invalid JSON"]);
+  assert.deepEqual(names(run(path, before, '{"a":1,"a":2}'), "DV010"), ["Duplicate JSON key"]);
+  assert.deepEqual(run("app/pnpm-lock.yaml", "", "packages:\n\tfoo: {}"), []);
+});
+
 test("DV005 all modifier classes, suppression levels and movement", () => {
   for (const s of ["it.skip(", "test.only(", "describe.todo(", "xit(", "xdescribe(", "fit(", "fdescribe(",
     "// @ts-ignore", "// @ts-nocheck", "// eslint-disable-next-line", "// biome-ignore", "# type: ignore",
@@ -114,7 +124,20 @@ test("DV010 JSON escapes, duplicate scopes, strict trailing comma and JSONC comm
     for (const invalid of ['{"a":1,/*x*/"a":2}', '{"a":1, ,}', '{"a":1/*x*/2}', '{"a":1}/*', '{,}'])
       assert.deepEqual(ids(run(path,null,invalid)), ["DV010"]);
   }
-  assert.deepEqual(ids(run("index.txt",null,"<<<<<<< ours\n=======\n>>>>>>> theirs")), ["DV010","DV010","DV010"]);
+});
+
+test("DV010 distinguishes setext headings from conflict separators within each file", () => {
+  const conflict = "<<<<<<< ours\nlocal\n=======\nremote\n>>>>>>> theirs";
+  const report = checkSnapshots([edit("README.md", null, "Install\n======="),
+    edit("guide.rst", null, "Install\n======="), edit("merge.md", null, conflict)]);
+  assert.deepEqual(report.findings.map(f => [f.path, f.rule, f.line]),
+    [1, 3, 5].map(line => ["merge.md", "DV010", line]));
+});
+
+test("DV010 accepts GitHub Actions steps with nested inputs", () => {
+  const path = ".github/workflows/ci.yml";
+  const workflow = readFileSync(new URL("../" + path, import.meta.url), "utf8");
+  assert.deepEqual(names(run(path, null, workflow), "DV010"), []);
 });
 
 test("DV010 TOML subset flags malformed or unsupported separately, YAML sibling lint", () => {
@@ -185,7 +208,7 @@ test("SARIF 2.1.0 schema fields, report determinism, thresholds and snippet priv
 
 test("benign corpus has zero error-level false positives in isolation and as one diff", () => {
   const files = JSON.parse(readFileSync(new URL("../fixtures/benign-corpus.json",import.meta.url)));
-  assert.equal(files.length,70);
+  assert.equal(files.length,71);
   const failures = files.filter(f=>checkSnapshots([f]).summary.error);
   assert.deepEqual(failures,[]);
   assert.equal(checkSnapshots(files).summary.error,0);
