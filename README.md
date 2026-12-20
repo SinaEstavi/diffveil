@@ -6,7 +6,7 @@ Offline TypeScript for Node.js ≥22.13.0. ESM, zero runtime dependencies, no mo
 
 ## Try the gate
 
-From a checkout with development dependencies installed, run `npm run build`. For an offline install elsewhere, run `npm pack --offline` and install the resulting archive with `npm install --offline ./diffveil-0.1.0.tgz`. The examples below use the installed binary. In the checkout use `node dist/cli.js` in its place.
+From a checkout with development dependencies installed, run `npm run build`. For an offline install elsewhere, run `npm pack --offline` and install the resulting archive with `npm install --offline ./diffveil-0.1.1.tgz`. The examples below use the installed binary. In the checkout use `node dist/cli.js` in its place.
 
 ```sh
 node --permission --allow-fs-read=./dist dist/cli.js demo
@@ -67,7 +67,9 @@ A patch contains only the supplied hunks. Diffveil reports `whole-file-delete-ra
 
 DV001–DV003 suppress matching re-additions across the change and ignore generated or vendor paths. Executable modifiers, suppressions and debug signals are skipped in Markdown, reStructuredText and AsciiDoc prose. These are lexical checks. An unrelated export with the same name can mask a deletion. Computed routes, multiline code, ambiguous comments, regexes and templates can escape detection. Tests that move between files can preserve the case count without preserving behavior. Run the project's tests too.
 
-**Configuration syntax.** Generated and vendor paths skip DV004 and YAML lint. JSON syntax and duplicate-key checks still apply to files such as `package-lock.json`. JSON uses `JSON.parse` with a string-aware duplicate-key scan. JSONC additionally accepts comments and trailing commas in `*.jsonc`, `tsconfig*.json`, `.vscode/*.json` and `.claude/settings*.json`. TOML lint covers simple tables, bare dotted keys, one-line strings, decimal numbers, booleans, arrays and inline tables. Constructs such as arrays of tables, multiline strings and dates get an informational `not-validated` result. YAML lint-lite checks indentation tabs and step changes, duplicate sibling keys and unclosed scalar quotes on a line. It does not resolve schemas, anchors or aliases. Neither lint is a full parser.
+**Configuration syntax.** DV004 checks configuration even under `dist/`, `build/`, `vendor/` and `node_modules/`. Only lockfiles are exempt from key comparisons. JSON syntax and duplicate-key checks still apply to `package-lock.json` and `npm-shrinkwrap.json`. JSON uses `JSON.parse` with a string-aware duplicate-key scan. JSONC additionally accepts comments and trailing commas in `*.jsonc`, `tsconfig*.json`, `.vscode/*.json` and `.claude/settings*.json`.
+
+TOML lint covers simple tables, bare dotted keys, one-line strings, decimal numbers, booleans, arrays and inline tables. Constructs such as arrays of tables, multiline strings and dates get an informational `not-validated` result. YAML lint-lite skips generated and vendor paths, including `pnpm-lock.yaml`. It checks indentation tabs and step changes, duplicate sibling keys and unclosed scalar quotes on a line. It does not resolve schemas, anchors or aliases. Neither lint is a full parser.
 
 ### Set boundaries
 
@@ -114,7 +116,7 @@ For Claude Code, configure a Stop command where `diffveil` is on PATH.
 }
 ```
 
-The hook reads the event's `cwd` and `stop_hook_active`. The first blocking report goes to stderr with exit 2. A repeat Stop with the loop guard set always exits 0. Internal errors also allow Stop with a warning. Use `check` for mandatory CI enforcement.
+The hook reads the event's `cwd` and `stop_hook_active`. The first blocking report goes to stderr with exit 2. A repeat Stop with the loop guard set warns on stderr and exits 0, even with no findings. Internal errors also allow Stop with a warning. Use `check` for mandatory CI enforcement.
 
 ## Library and MCP
 
@@ -135,7 +137,11 @@ Run `diffveil --mcp` for newline-delimited JSON-RPC on stdin/stdout. Initialize 
 
 ## Operational limits and measurements
 
-Git reads regular UTF-8 text, rejects symlinks and unsupported file types, and leaves the index untouched. It compares trees and the index using `-M50%` and hashes working files in Node to avoid clean filters. For unstaged moves to untracked paths it pairs matching content or at least 50% line overlap. This approximation can differ from Git. Raw working bytes include line-ending and filter differences. Use a stable checkout with trusted Git and PATH. Concurrent changes can invalidate any scan. Git subprocesses have a 15 second timeout and 64 MiB buffer. Input and comparison budgets fail closed when exceeded.
+Git checks inspect regular UTF-8 text. Worktree mode skips tracked and untracked symlinks without following them, skips submodules and untracked nested repositories, and continues checking other files. Changed or added entries appear by type in `coverage.unavailable` as `symlink`, `submodule` or `nested-repo`. All Git modes report `binary` when either side contains NUL bytes or invalid UTF-8. Scope rules still apply to skipped paths. Use `--require-full` to reject incomplete coverage. A symlink in a parent directory or in place of the default policy file remains an error.
+
+Worktree mode leaves the index untouched. It scans tracked metadata and uses cached index information to limit content reads and hashing to **O(changed files)** on the fast path. New files and uncertain metadata, including timestamps too close to the index write, require a content check. Diffveil hashes raw working bytes in Node to avoid running clean filters. Line endings and filter transformations can affect comparisons.
+
+Git compares trees and the index using `-M50%`. For unstaged moves to untracked paths Diffveil pairs matching content or at least 50% line overlap. This approximation can differ from Git. Use a stable checkout with trusted Git and PATH. Concurrent changes can invalidate any scan. Git subprocesses have a 15 second timeout and 64 MiB buffer. Input and comparison budgets fail closed when exceeded.
 
 `npm run bench` measured **1.122 ms median, 1.287 ms p95** on Node v26.7.0, macOS arm64, for one synthetic pure patch with 1,000 changed lines (500 removed and 500 added), 10 warmups and 100 timed samples. Git mode is dominated by Git subprocess cost and is outside that measurement. [The benign corpus](docs/fp-corpus.md) measured 0/71 error-level false positives. See [claim coverage](docs/claims.md) for test boundaries.
 

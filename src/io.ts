@@ -9,17 +9,26 @@ export function decode(data: Buffer): string {
   ensure(data.length <= maxBytes, "File size limit exceeded");
   return new TextDecoder("utf8", { fatal: true, ignoreBOM: true }).decode(data);
 }
-export function readBeneath(root: string, name: string) {
+export function statBeneath(root: string, name: string) {
   safePath(name);
   let path = root;
-  for (const part of name.split("/")) {
+  const parts = name.split("/");
+  const leaf = parts.pop()!;
+  for (const part of parts) {
     path = join(path, part);
     const stat = lstatSync(path, { throwIfNoEntry: false });
     if (!stat) return;
     ensure(!stat.isSymbolicLink(), "Refusing symlink in " + name);
-    if (path === join(root, name)) ensure(stat.isFile() && stat.size <= maxBytes, "Expected regular file: " + name);
-    else ensure(stat.isDirectory(), "Invalid parent directory");
+    ensure(stat.isDirectory(), "Invalid parent directory");
   }
+  return lstatSync(join(path, leaf), { bigint: true, throwIfNoEntry: false });
+}
+export function readBeneath(root: string, name: string) {
+  const leaf = statBeneath(root, name);
+  if (!leaf) return;
+  ensure(!leaf.isSymbolicLink(), "Refusing symlink in " + name);
+  ensure(leaf.isFile() && leaf.size <= maxBytes, "Expected regular file: " + name);
+  const path = join(root, name);
   ensure(realpathSync(path) === path, "Path leaves verified tree");
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {

@@ -118,7 +118,7 @@ async function main(): Promise<number> {
           const ordered = [...report.findings].sort((a,b) => rank[b.severity] - rank[a.severity]);
           const summary = ordered.slice(0, 5).map(f => printable(f.rule + " " + f.path + ":" + f.line + " " + f.message).slice(0, 240)).join("\n");
           warn((block ? "Fix or explicitly accept these findings before stopping" : "warning, allowing Stop") + "\n" + summary);
-        }
+        } else if (active) warn("warning, Stop loop guard active. No findings, allowing Stop.");
         return block ? 2 : 0;
       }
     }

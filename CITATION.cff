@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "Please cite diffveil if you use it in your work."
 type: software
 title: diffveil
-version: "0.1.0"
+version: "0.1.1"
 authors:
   - family-names: Estavi
     given-names: Sina
