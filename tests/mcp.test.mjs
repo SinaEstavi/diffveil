@@ -50,6 +50,13 @@ test("MCP protocol-only source, handshake, split UTF-8, notifications, policy fa
   assert.equal(JSON.parse(replies[4].result.content[0].text).status,"pass");
 });
 
+test("MCP ignores empty and whitespace-only frames without swallowing malformed JSON",async()=>{
+  const replies = await exchange("\n\r\n \t", "\r\n"+init+"\n  \n{\n"+frame(2,"ping")+" \t");
+  assert.deepEqual(replies.map(r=>r.id),[1,null,2]);
+  assert.equal(replies[1].error.code,-32700);
+  assert.deepEqual(replies[2].result,{});
+});
+
 test("MCP bad JSON, batch, pre-init, unknown method and closed schemas",async()=>{
   const out = await exchange("{\n[]\n"+frame(0,"tools/list")+init+frame(2,"nope")+
     call(3,{patch,root:"."})+call(4,{patch,allow:1})+call(5,{patch:2})+call(6,{patch},"check_repo")+

@@ -23,7 +23,7 @@ test("CLI patch stdin, threshold, JSON envelope, SARIF, no snippets, require-ful
   assert.deepEqual(Object.keys(report),["schemaVersion","tool","version","status","coverage","summary","findings"]);
   assert.equal(report.schemaVersion,1);
   assert.equal(report.tool,"diffveil");
-  assert.equal(report.version,"0.1.0");
+  assert.equal(report.version,"0.1.1");
   assert.equal(report.findings[0].severity,"warn");
   assert.ok(!("snippet" in report.findings[0]));
   const sarif = run([...stdin,"--fail-on","warn","--format","sarif"],patch);
@@ -52,7 +52,7 @@ test("CLI invalid input and bounds fail closed, help and version are discoverabl
     ["--snapshots","x"],["--allow",""],["--unknown"]]) assert.equal(run([...stdin,...args],patch).status,2,args.join(" "));
   assert.equal(run(stdin,"not a patch").status,2);
   assert.equal(run(["check","--snapshots","missing-file.json"]).status,2);
-  assert.equal(run(["--version"]).stdout.trim(),"0.1.0");
+  assert.equal(run(["--version"]).stdout.trim(),"0.1.1");
   assert.match(JSON.parse(run(["--help","--json"]).stdout).usage,/--require-full/);
 });
 
@@ -91,6 +91,13 @@ test("offline npm pack consumer imports public API and executes installed bin",t
     cwd,encoding:"utf8",env:{...process.env,npm_config_cache:join(dir,"cache"),npm_config_offline:"true"},
   });
   const [packed] = JSON.parse(npm(process.cwd(),"pack","--json","--pack-destination",dir));
+  assert.equal(packed.version,"0.1.1");
+  const lock = JSON.parse(readFileSync("package-lock.json"));
+  assert.equal(lock.version,packed.version);
+  assert.equal(lock.packages[""].version,packed.version);
+  assert.equal(JSON.parse(readFileSync("agents.json")).version,packed.version);
+  assert.ok(readFileSync("CITATION.cff","utf8").includes('version: "'+packed.version+'"'));
+  assert.ok(readFileSync("docs/public-facts-sheet.md","utf8").startsWith("# diffveil "+packed.version+"\n"));
   for (const path of ["dist/index.d.ts","dist/cli.js","SKILL.md","agents.json","llms.txt","CITATION.cff",
     "CHANGELOG.md","docs/public-facts-sheet.md","docs/fp-corpus.md","docs/claims.md"]) {
     assert.ok(packed.files.some(f=>f.path===path),path);
@@ -106,6 +113,6 @@ test("offline npm pack consumer imports public API and executes installed bin",t
   ].join("\n");
   execFileSync(process.execPath,["--input-type=module","-e",consumer],{cwd:dir});
   const bin = join(dir,"node_modules/.bin/diffveil");
-  assert.equal(execFileSync(bin,["--version"],{cwd:dir,encoding:"utf8"}).trim(),"0.1.0");
+  assert.equal(execFileSync(bin,["--version"],{cwd:dir,encoding:"utf8"}).trim(),"0.1.1");
   assert.deepEqual(JSON.parse(readFileSync(join(dir,"node_modules/diffveil/package.json"))).dependencies,{});
 });

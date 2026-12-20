@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, renameSync } from "node:fs";
+import fs, { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, renameSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,8 +27,28 @@ function fixture(t) {
   execFileSync("git",["fast-import","--quiet"],{cwd:repo,env,stdio:"pipe",
     input: importRevision("initial","export const old = 1\n") + importRevision("current","export const current = 2\n")});
   git("read-tree","HEAD");
-  git("checkout-index","--all","--force");
-  return {root,repo,write,git,run};
+  git("checkout-index","--all","--force","-u");
+  const advance = () => {
+    // Import the exact index tree as a child of the synthetic tip.
+    const input = "commit refs/heads/main\ncommitter Test Author <author@example.invalid> 1700000001 +0000\n" +
+      "data 4\nnext\nfrom " + git("rev-parse","HEAD") + "\nM 040000 " + git("write-tree") + " \n\n";
+    execFileSync("git",["fast-import","--quiet"],{cwd:repo,env,stdio:"pipe",input});
+  };
+  return {root,repo,write,git,run,advance};
+}
+
+function checkAndStop({run,repo}, unavailable, args=[]) {
+  const result = run(["check","--json",...args]);
+  assert.equal(result.status,0,result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.status,"pass");
+  assert.deepEqual(report.findings,[]);
+  assert.deepEqual(report.coverage.unavailable,unavailable);
+  const stop = run(["hook","claude-stop",...args],repo,"{}");
+  assert.equal(stop.status,0,stop.stderr);
+  assert.equal(stop.stdout,"");
+  assert.equal(stop.stderr,""); // exclude the internal-error fail-open path
+  return report;
 }
 
 test("Git ignores external drivers, filters, fsmonitor, inherited Git overrides and option-like refs", t=>{
@@ -110,15 +131,17 @@ test("Git errors, shallow unrelated history, missing refs, unsupported Git and i
   }
 });
 
-test("Git refuses symlinks, including a config link and a parent-directory replacement", t=>{
+test("Git refuses config and parent symlinks but skips untracked leaf symlinks", t=>{
   const {repo,root,run,git} = fixture(t);
   const outside = join(root,"outside");
   writeFileSync(outside,"{}");
   symlinkSync(outside,join(repo,".diffveil.json"));
   assert.equal(run(["check"]).status,2);
   rmSync(join(repo,".diffveil.json"));
+  writeFileSync(outside,"test.only('outside')");
   symlinkSync(outside,join(repo,"link.ts"));
-  assert.equal(run(["check"]).status,2);
+  checkAndStop({repo,run},["symlink"]);
+  assert.equal(run(["check","--require-full"]).status,2);
   rmSync(join(repo,"link.ts"));
   mkdirSync(join(repo,"src"));
   writeFileSync(join(repo,"src","x.ts"),"x");
@@ -126,6 +149,115 @@ test("Git refuses symlinks, including a config link and a parent-directory repla
   renameSync(join(repo,"src"),join(root,"saved"));
   symlinkSync(join(root,"saved"),join(repo,"src"));
   assert.equal(run(["check"]).status,2);
+});
+
+test("Git skips unchanged tracked links and reports changed, added and deleted links without following them",t=>{
+  const f = fixture(t);
+  const {repo,git,write,advance} = f;
+  write("AGENTS.md","Instructions\n");
+  const link = join(repo,"CLAUDE.md");
+  symlinkSync("AGENTS.md",link);
+  git("add","AGENTS.md","CLAUDE.md");
+  checkAndStop(f,["symlink"]);
+  advance();
+  assert.equal(checkAndStop(f,[]).summary.files,0);
+  rmSync(link);
+  assert.deepEqual(checkRepo(repo).coverage.unavailable,["symlink"]);
+  symlinkSync("absent.md",link);
+  checkAndStop(f,["symlink"]);
+  git("add","CLAUDE.md");
+  checkAndStop(f,["symlink"],["--staged"]);
+  advance();
+  checkAndStop(f,["symlink"],["--base","HEAD^","--head","HEAD"]);
+});
+
+test("Git skips nested repos and changed gitlinks, including a submodule checkout at a different revision",t=>{
+  const f = fixture(t);
+  const {repo,git,advance} = f;
+  git("clone","-q","--no-local",repo,"sub");
+  checkAndStop(f,["nested-repo"]);
+  git("update-index","--add","--cacheinfo","160000",git("rev-parse","HEAD"),"sub");
+  checkAndStop(f,["submodule"]);
+  advance();
+  checkAndStop(f,[]);
+  git("-C","sub","checkout","-q","HEAD^");
+  checkAndStop(f,["submodule"]);
+  git("update-index","--cacheinfo","160000",git("-C","sub","rev-parse","HEAD"),"sub");
+  checkAndStop(f,["submodule"],["--staged"]);
+  advance();
+  checkAndStop(f,["submodule"],["--base","HEAD^","--head","HEAD"]);
+});
+
+test("Git skips NUL and invalid UTF-8 in working, staged and ref pairs, including binary preimages",t=>{
+  const f = fixture(t);
+  const {repo,write,git,advance,run} = f;
+  write("pic.png",Buffer.from([137,80,78,71,13,10,26,10]));
+  git("add","pic.png");
+  advance();
+  checkAndStop(f,[]);
+  write("pic.png",Buffer.from([137,80,78,71,13,10,26,10,1]));
+  checkAndStop(f,["binary"]);
+  write("settings.json","{\0");
+  write("config.yaml",Buffer.from([0xc0,0x80]));
+  git("add","pic.png","settings.json","config.yaml");
+  checkAndStop(f,["binary"],["--staged"]);
+  advance();
+  checkAndStop(f,["binary"],["--base","HEAD^","--head","HEAD"]);
+  write("settings.json","{}");
+  rmSync(join(repo,"pic.png"));
+  checkAndStop(f,["binary"]);
+  assert.equal(run(["check","--require-full"]).status,2);
+  assert.deepEqual(checkRepo(repo,{deny:["settings.json"]}).findings.map(f=>f.rule),["DV007"]);
+  git("add","-u");
+  advance();
+  checkAndStop(f,["binary"],["--base","HEAD^","--head","HEAD"]);
+});
+
+test("Skipped files never mask a text failure or bypass the Stop gate",t=>{
+  const {repo,write,run,git} = fixture(t);
+  write("x.json","\0test.only()");
+  symlinkSync("missing",join(repo,"link.ts"));
+  git("init","-q","nested");
+  write("app.ts","test.skip('must run')");
+  const result = run(["check","--json"]);
+  assert.equal(result.status,1,result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.deepEqual(report.coverage.unavailable,["binary","nested-repo","symlink"]);
+  assert.deepEqual(report.findings.map(f=>f.rule),["DV001","DV005"]);
+  const stop = run(["hook","claude-stop"],repo,"{}");
+  assert.equal(stop.status,2,stop.stderr);
+  assert.match(stop.stderr,/DV005/);
+});
+
+test("Working scan opens only candidates, preserves the index and compares reverted staged edits to base",t=>{
+  const {repo,write,git,advance,root} = fixture(t);
+  const clean = Array.from({length:40},(_,i)=>"clean-"+i+".ts");
+  for (const name of clean) write(name,"export const sample = 1\n");
+  write(".gitattributes","*.ts filter=sample\n");
+  git("add",".gitattributes",...clean);
+  advance();
+  write("app.ts","test.only('staged')");
+  git("add","app.ts");
+  write("app.ts","export const current = 2\n");
+  const marker = join(root,"marker");
+  git("config","filter.sample.clean","touch " + marker);
+  write(clean[0],"export const edited = 1\n"); // same size
+  write("new.ts","export const newFile = 1\n");
+  const index = join(repo,".git/index"), original = readFileSync(index);
+  const open = t.mock.method(fs,"openSync");
+  syncBuiltinESMExports();
+  try {
+    const report = checkRepo(repo);
+    assert.equal(report.summary.files,2);
+    assert.deepEqual(report.findings.map(f=>f.symbol),["sample"]);
+    const opened = open.mock.calls.map(c=>c.arguments[0].split("/").at(-1));
+    assert.deepEqual(opened.sort(),["app.ts",clean[0],"new.ts"]);
+  } finally {
+    open.mock.restore();
+    syncBuiltinESMExports();
+  }
+  assert.deepEqual(readFileSync(index),original);
+  assert.equal(existsSync(marker),false);
 });
 
 test("config acceptance requires exact rule/path/symbol and a reason, supports explicit override", t=>{
@@ -161,6 +293,14 @@ test("Claude Stop blocks first violation, never loops and warns on internal erro
   const error = stop(false,root);
   assert.equal(error.status,0);
   assert.match(error.stderr,/warning/);
+});
+
+test("Claude Stop warns on an active loop guard even with no findings",t=>{
+  const {repo,run} = fixture(t);
+  const stop = run(["hook","claude-stop"],repo,'{"stop_hook_active":true}');
+  assert.equal(stop.status,0);
+  assert.equal(stop.stdout,"");
+  assert.match(stop.stderr,/warning.*loop guard.*allowing Stop/);
 });
 
 test("Claude Stop lists errors and warnings before truncating informational findings", t=>{

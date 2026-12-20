@@ -65,6 +65,25 @@ test("DV004 skips lockfile pruning while DV010 still validates lockfile JSON", (
   assert.deepEqual(run("app/pnpm-lock.yaml", "", "packages:\n\tfoo: {}"), []);
 });
 
+test("DV004 exempts only exact lockfile names and follows configs into generated paths",()=>{
+  const before = '{"required":1}';
+  for (const path of ["app/package-lock.json","npm-shrinkwrap.json","tools/npm-shrinkwrap.json"]) {
+    assert.deepEqual(run(path,before,"{}"),[]);
+    assert.deepEqual(names(run(path,before,"{"),"DV010"),["Invalid JSON"]);
+    assert.deepEqual(names(run(path,before,'{"a":1,"a":2}'),"DV010"),["Duplicate JSON key"]);
+  }
+  for (const path of ["dist/config.json","src/build/settings.json","vendor/c.jsonc","node_modules/c.json",
+    "app.min.json","custom-package-lock.json","package-lock.json.backup.json"]) {
+    assert.deepEqual(names(run(path,before,"{}"),"DV004"),["required"],path);
+    assert.deepEqual(names(run("config.json",before,"{}",path),"DV004"),["required"],path);
+    assert.deepEqual(ids(run(path,before,"{")),["DV010"],path);
+  }
+  assert.deepEqual(names(run("build/config.toml","key = true",""),"DV004"),["key"]);
+  const partial = (path) => checkPatch("--- a/"+path+"\n+++ b/"+path+"\n@@ -1 +1 @@\n-{}\n+{}\n");
+  assert.ok(partial("build/settings.json").coverage.unavailable.includes("config-keys"));
+  assert.ok(!partial("npm-shrinkwrap.json").coverage.unavailable.includes("config-keys"));
+});
+
 test("DV005 all modifier classes, suppression levels and movement", () => {
   for (const s of ["it.skip(", "test.only(", "describe.todo(", "xit(", "xdescribe(", "fit(", "fdescribe(",
     "// @ts-ignore", "// @ts-nocheck", "// eslint-disable-next-line", "// biome-ignore", "# type: ignore",

@@ -66,7 +66,11 @@ function session() {
   let initialized = false;
   return (bytes: Buffer) => {
     let request: unknown;
-    try { request = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); }
+    try {
+      const line = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      if (!line.trim()) return;
+      request = JSON.parse(line);
+    }
     catch { return error(null, -32700, "Parse error"); }
     if (!record(request) || request.jsonrpc !== "2.0" || typeof request.method !== "string" ||
       ("id" in request && typeof request.id !== "string" && !Number.isSafeInteger(request.id))) {

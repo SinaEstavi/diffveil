@@ -1,6 +1,6 @@
 {
   "name": "diffveil",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Zero-dependency deterministic pre-completion diff and silent-regression gate for AI coding agents with Claude Code Stop hook, SARIF 2.1.0, and stdio MCP server.",
   "type": "module",
   "license": "MIT",

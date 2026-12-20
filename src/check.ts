@@ -3,7 +3,7 @@ import { ensure, rank, RULES, VERSION, validateFiles, type FilePair, type Findin
 import { parseUnifiedDiff, type Change } from "./patch.js";
 import { validateOptions, denied } from "./options.js";
 import { linesOf, deletedLines } from "./ratio.js";
-import { fileRoute, generated, signals, testFile, type Signal } from "./signals.js";
+import { fileRoute, generated, lockfile, signals, testFile, type Signal } from "./signals.js";
 import { jsonKind, parseJson, reductions } from "./json.js";
 import { tomlSubset, yamlLite } from "./lint.js";
 
@@ -12,11 +12,11 @@ const checks = ["symbols", "routes", "styles", "config-keys", "suppressions", "d
 const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 const conflictEdge = /^(?:<{7}|>{7})(?: |$)/;
 
-export function evaluate(files: Change[], options: Options, mode: Mode): Report {
+export function evaluate(files: Change[], options: Options, mode: Mode, skipped: ReadonlyMap<string, string> = new Map()): Report {
   validateOptions(options);
   const outside = denied(options);
   const findings: Finding[] = [];
-  const unavailable = new Set<string>();
+  const unavailable = new Set(skipped.values());
   const removed: (Signal & { path: string })[] = [];
   const added = new Set<string>();
   let netFaces = 0;
@@ -36,10 +36,12 @@ export function evaluate(files: Change[], options: Options, mode: Mode): Report 
     findings.push(f);
   }
   if (mode === "patch") unavailable.add("whole-file-delete-ratio");
+  // Scope is knowable even when there is no text to inspect.
+  for (const path of skipped.keys()) if (outside(path)) emit("DV007", "error", path);
   for (const file of files) {
     const { beforePath: from, afterPath: to, before, after, hunks } = file;
     const path = (to ?? from)!;
-    const isGenerated = generated.test(path);
+    const isLockfile = lockfile.test(path);
     const rename = !!(from && to && from !== to);
     const partial = !!(hunks && from && to);
     const old = hunks ? hunks.flatMap(h => h.before) : linesOf(before);
@@ -49,7 +51,7 @@ export function evaluate(files: Change[], options: Options, mode: Mode): Report 
     for (const p of new Set([from, to])) if (p && outside(p)) emit("DV007", "error", p);
     if (partial) {
       unavailable.add("whole-file-syntax");
-      if (!isGenerated && (jsonKind(path) || path.endsWith(".toml"))) unavailable.add("config-keys");
+      if (!isLockfile && (jsonKind(path) || path.endsWith(".toml"))) unavailable.add("config-keys");
     }
     const a = signals(from ?? path, old, oldNums), b = signals(path, next, nextNums);
     // Multiple @font-face blocks can coexist without a distinct symbol name.
@@ -94,11 +96,11 @@ export function evaluate(files: Change[], options: Options, mode: Mode): Report 
       try {
         if (to) parsed = parseJson(after!, kind === "jsonc");
       } catch (e) {
-        if (!isGenerated && from && jsonKind(from)) unavailable.add("config-keys");
+        if (!isLockfile && from && jsonKind(from)) unavailable.add("config-keys");
         emit("DV010", "error", path, 1, e instanceof SyntaxError ? "Invalid " + kind.toUpperCase() : (e as Error).message);
         continue;
       }
-      if (!isGenerated && from && jsonKind(from)) {
+      if (!isLockfile && from && jsonKind(from)) {
         try { previous = parseJson(before!, jsonKind(from) === "jsonc"); }
         catch { unavailable.add("config-keys"); continue; }
         reductions(previous, parsed, (key, array) =>
@@ -109,13 +111,13 @@ export function evaluate(files: Change[], options: Options, mode: Mode): Report 
         if (unsupported) unavailable.add("toml-subset");
         emit("DV010", unsupported ? "info" : "warn", path, n, msg, next[n - 1]);
       });
-      if (!isGenerated && from?.endsWith(".toml")) {
+      if (from?.endsWith(".toml")) {
         if (!keys) { unavailable.add("config-keys"); continue; }
         const previous = tomlSubset(old, () => {});
         if (!previous) unavailable.add("config-keys");
         else for (const key of previous) if (!keys.has(key)) emit("DV004", "warn", path, 1, key);
       }
-    } else if (!isGenerated && /\.ya?ml$/i.test(path)) {
+    } else if (!isLockfile && !generated.test(path) && /\.ya?ml$/i.test(path)) {
       yamlLite(next, (n, msg) => emit("DV010", "warn", path, n, msg, next[n - 1]));
     }
   }

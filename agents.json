@@ -1,6 +1,6 @@
 {
   "name": "diffveil",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Optional agent discovery metadata for the offline pre-completion diff gate",
   "optional": true,
   "skill": "SKILL.md",

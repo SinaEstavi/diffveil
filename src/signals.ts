@@ -7,7 +7,8 @@ export interface Signal {
   line: number;
   text: string;
 }
-export const generated = /(?:^|\/)(?:dist\/|build\/|vendor\/|node_modules\/|package-lock\.json$|pnpm-lock\.yaml$|yarn\.lock$|bun\.lock$)|\.min\./;
+export const lockfile = /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lock|composer\.lock|Cargo\.lock|poetry\.lock)$/;
+export const generated = /(?:^|\/)(?:dist|build|vendor|node_modules)\/|\.min\./;
 export const testFile = /(?:\.(?:test|spec)\.[^/]+|(?:^|\/)test_[^/]*\.py|_test\.go)$/;
 export function fileRoute(path: string) {
   const m = /(?:^|\/)(?:app\/(.*?)(?:page|route)|pages\/(.+))\.[jt]sx?$/.exec(path);
