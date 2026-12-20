@@ -145,4 +145,16 @@ Git compares trees and the index using `-M50%`. For unstaged moves to untracked 
 
 `npm run bench` measured **1.122 ms median, 1.287 ms p95** on Node v26.7.0, macOS arm64, for one synthetic pure patch with 1,000 changed lines (500 removed and 500 added), 10 warmups and 100 timed samples. Git mode is dominated by Git subprocess cost and is outside that measurement. [The benign corpus](docs/fp-corpus.md) measured 0/71 error-level false positives. See [claim coverage](docs/claims.md) for test boundaries.
 
-by Sina Estavi · sinaestavi.com
+---
+
+## Companion Lab, Browser Tool & Podcast
+
+![diffveil architecture blueprint](docs/architecture-blueprint.webp)
+
+- **7-Asset Learning Hub (video explainer, 13-slide deck, quiz, flashcards & study guide):** [sinaestavi.com/lab/diffveil/](https://sinaestavi.com/lab/diffveil/)
+- **Zero-Backend Browser Tool (pre-completion diff & silent-regression gate, strict `connect-src 'none'`):** [sinaestavi.com/lab/tools/diff-gate/](https://sinaestavi.com/lab/tools/diff-gate/)
+- **Engineering Monograph (Paper #14):** [English](https://sinaestavi.com/lab/research/deterministic-pre-completion-diff-gate-for-agents/) · [Persian (فارسی)](https://sinaestavi.com/lab/fa/research/deterministic-pre-completion-diff-gate-for-agents/)
+- **Podcast Deep Dive:** [English Episode #9](https://sinaestavi.com/podcast/deterministic-pre-completion-diff-gate-for-agents/)
+- **Standalone Agent Skill:** [sinaestavi.com/lab/skills/diffveil.md](https://sinaestavi.com/lab/skills/diffveil.md)
+
+*by Sina Estavi · [sinaestavi.com](https://sinaestavi.com/)*
