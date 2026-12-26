@@ -1,0 +1,24 @@
+name: Bug Report / False Negative or False Positive
+description: Report a crash, false positive, missed silent deletion, or Git/MCP edge case
+labels: ["bug", "triage"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Tool & Runtime Version
+      placeholder: "e.g. diffveil v0.1.1 · Node 22.14.0 · Git 2.47 · macOS 15"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Synthetic Reproduction (No real secrets or private repo data!)
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Output
+    validations:
+      required: true
