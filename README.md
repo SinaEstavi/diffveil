@@ -1,16 +1,36 @@
 # diffveil
 
-Catch silent deletions before a coding agent finishes. A green test run can hide a removed export, a missing route or a newly skipped test. Diffveil compares the evidence you provide and reports each finding with its rule, path and severity.
+[![CI](https://github.com/SinaEstavi/diffveil/actions/workflows/ci.yml/badge.svg)](https://github.com/SinaEstavi/diffveil/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/diffveil.svg)](https://www.npmjs.com/package/diffveil)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Zero Dependencies](https://img.shields.io/badge/runtime_deps-0-brightgreen.svg)](package.json)
 
-Offline TypeScript for Node.js ≥22.13.0. ESM, zero runtime dependencies, no model calls. Use the CLI from Claude Code, Codex CLI, Gemini CLI or Cursor, import the library, or send text to the stdio MCP server.
+**A green test run can hide a removed export, a deleted HTTP route, or a newly added `test.skip`. `diffveil` catches silent deletions before a coding agent finishes.**
 
-## Try the gate
+Deterministic, offline lexical diff gate for Node.js ≥22.13.0 with **zero runtime dependencies** and **no model calls** (`1.130 ms` median / `1.798 ms` p95 on a 1,000-line patch; **`0/71`** error-level false positives on the [benign refactor corpus](docs/fp-corpus.md)). Run it as a CLI, a GitHub Action with SARIF 2.1.0 upload, a Claude Code `Stop` hook, a synchronous ESM library, or a caller-data-only stdio MCP server.
 
-From a checkout with development dependencies installed, run `npm run build`. For an offline install elsewhere, run `npm pack --offline` and install the resulting archive with `npm install --offline ./diffveil-0.1.1.tgz`. The examples below use the installed binary. In the checkout use `node dist/cli.js` in its place.
+> **Pair with behavioral Python verification:** `diffveil` is a fast multi-language lexical gate across JS/TS, Python, CSS, JSON/JSONC, YAML, and TOML. When you want to prove whether a Python "refactor" silently changed runtime behavior with a shrunk counterexample input, pair it with [`notarefactor`](https://github.com/SinaEstavi/notarefactor).
+
+## Quickstart & live demo output
+
+Once published to npm, run with `npx`:
 
 ```sh
-node --permission --allow-fs-read=./dist dist/cli.js demo
+# Post-publish (npm)
+npx diffveil demo
+npx diffveil check --base main
 ```
+
+From a source checkout right now (Node.js ≥22.13.0):
+
+```sh
+git clone https://github.com/SinaEstavi/diffveil.git && cd diffveil
+npm ci --ignore-scripts && npm run build
+node --permission --allow-fs-read=./dist dist/cli.js demo
+node dist/cli.js check --base main
+```
+
+Exact output of `diffveil demo` (synthetic snapshot sample — intentionally shows findings and exits `0`):
 
 ```text
 diffveil FAIL (snapshot) · 3 files · 2 error · 1 warn · 0 info
@@ -22,7 +42,27 @@ theme.css:1 warn DV003 Style declaration removed — --accent
   :root { --accent: blue; }
 ```
 
-The demo intentionally shows a failing sample and exits 0. It needs only the built modules.
+### 3-line Claude Code `Stop` hook
+
+Block Claude Code before it finishes on silent deletions or skipped tests (add to `.claude/settings.json`; install `diffveil` globally or substitute the path to `dist/cli.js` for zero-lookup offline execution):
+
+```json
+{
+  "hooks": {
+    "Stop": [{"hooks":[{"type":"command","command":"diffveil hook claude-stop --base HEAD --fail-on error"}]}]
+  }
+}
+```
+
+### Git `>=2.44` compatibility note
+
+Git mode (`diffveil check --base ...`) requires **Git `>=2.44`** for `--no-lazy-fetch` support and fails closed (exit `2`) on older Git builds (such as stock Ubuntu 22.04 Git `2.34`). On older Git installations where upgrading Git is not possible, pipe a unified diff over stdin or pass full file pairs via `--snapshots`:
+
+```sh
+git diff origin/main...HEAD | diffveil check --diff-file -
+```
+
+*(Note: patch mode checks only supplied hunks and marks whole-file rules in `coverage.unavailable`; see [Choose the evidence](#choose-the-evidence) below.)*
 
 ## Choose the evidence
 
@@ -31,10 +71,10 @@ The demo intentionally shows a failing sample and exits 0. It needs only the bui
 | `diffveil check --base main` | Merge-base of main and HEAD against the current working tree, including staged, unstaged and untracked non-ignored files |
 | `diffveil check --base HEAD --staged` | Index contents only, relative to HEAD |
 | `diffveil check --base main --head feature` | Merge-base against the specified commit, independent of working edits |
-| `diffveil check --snapshots changes.json` | Full before and after texts. Use null for the missing side |
+| `diffveil check --snapshots changes.json` | Full before and after texts. Use `null` for the missing side |
 | `diffveil check --diff-file -` | Unified diff from stdin. Use a filename in place of `-` for a saved patch |
 
-Git mode tries `origin/HEAD`, `main`, then `master` when no base is supplied. Specify the base explicitly in CI and fetch enough history for a merge-base. Git ≥2.44 with `--no-lazy-fetch` support is required. Unsupported Git builds fail closed.
+Git mode tries `origin/HEAD`, `main`, then `master` when no base is supplied. Specify the base explicitly in CI and fetch enough history for a merge-base. Git `>=2.44` with `--no-lazy-fetch` support is required. Unsupported Git builds fail closed.
 
 A patch contains only the supplied hunks. Diffveil reports `whole-file-delete-ratio` as unavailable, plus `whole-file-syntax` for partial files and `config-keys` for partial config changes. Conflict markers are still checked on visible lines. New files with complete hunks receive syntax checks. Use `--require-full` to exit 2 on incomplete evidence, including patch mode. Combined diffs and opaque binary patches are unsupported.
 
@@ -95,28 +135,41 @@ Optional `.diffveil.json` at the Git root or current directory for file input ca
 }
 ```
 
-## CI and Claude Code
+## GitHub Action, CI & Claude Code
 
-Use a trusted installation and a policy file outside the proposed change. Set `BASE_SHA` and `HEAD_SHA` to the pinned commits and `TRUSTED_POLICY` to the policy file path.
+Use the bundled composite GitHub Action (`action.yml`) with a full-history checkout (`fetch-depth: 0`) and a trusted policy file outside the proposed PR change:
+
+```yaml
+- uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+  with:
+    fetch-depth: 0
+
+- name: Check silent regressions
+  id: diffveil
+  uses: SinaEstavi/diffveil@v0.1.1
+  with:
+    base: ${{ github.event.pull_request.base.sha }}
+    head: ${{ github.event.pull_request.head.sha }}
+    fail-on: error
+    require-full: "true"
+    no-snippets: "true"
+    sarif-file: diffveil.sarif
+
+- name: Upload SARIF
+  if: always() && steps.diffveil.outputs.sarif-file != ''
+  uses: github/codeql-action/upload-sarif@v3
+  with:
+    sarif_file: ${{ steps.diffveil.outputs.sarif-file }}
+```
+
+Or invoke the CLI directly in CI with pinned commits and a trusted policy path:
 
 ```yaml
 - name: Check code regressions
   run: diffveil check --base "$BASE_SHA" --head "$HEAD_SHA" --require-full --config "$TRUSTED_POLICY" --no-snippets
 ```
 
-For Claude Code, configure a Stop command where `diffveil` is on PATH.
-
-```json
-{
-  "hooks": {
-    "Stop": [
-      {"hooks":[{"type":"command","command":"diffveil hook claude-stop --base HEAD --fail-on error"}]}
-    ]
-  }
-}
-```
-
-The hook reads the event's `cwd` and `stop_hook_active`. The first blocking report goes to stderr with exit 2. A repeat Stop with the loop guard set warns on stderr and exits 0, even with no findings. Internal errors also allow Stop with a warning. Use `check` for mandatory CI enforcement.
+The Claude Code `Stop` hook reads the event's `cwd` and `stop_hook_active`. The first blocking report goes to stderr with exit 2. A repeat Stop with the loop guard set warns on stderr and exits 0, even with no findings. Internal errors also allow Stop with a warning. Use `check` (or the GitHub Action) for mandatory CI enforcement.
 
 ## Library and MCP
 
@@ -143,7 +196,9 @@ Worktree mode leaves the index untouched. It scans tracked metadata and uses cac
 
 Git compares trees and the index using `-M50%`. For unstaged moves to untracked paths Diffveil pairs matching content or at least 50% line overlap. This approximation can differ from Git. Use a stable checkout with trusted Git and PATH. Concurrent changes can invalidate any scan. Git subprocesses have a 15 second timeout and 64 MiB buffer. Input and comparison budgets fail closed when exceeded.
 
-`npm run bench` measured **1.122 ms median, 1.287 ms p95** on Node v26.7.0, macOS arm64, for one synthetic pure patch with 1,000 changed lines (500 removed and 500 added), 10 warmups and 100 timed samples. Git mode is dominated by Git subprocess cost and is outside that measurement. [The benign corpus](docs/fp-corpus.md) measured 0/71 error-level false positives. See [claim coverage](docs/claims.md) for test boundaries.
+`npm run bench` (or `node bench/run.mjs`) measured **1.130 ms median, 1.798 ms p95** on Node `v26.7.0`, `darwin/arm64`, for one synthetic pure patch with 1,000 changed lines (500 removed and 500 added), 10 warmups and 100 timed samples. Git mode is dominated by Git subprocess cost and is outside that measurement. [The benign corpus](docs/fp-corpus.md) (`fixtures/benign-corpus.json`, 71 synthetic pairs: 50 edits, 14 moves/renames, 7 additions) measured **0/71 error-level false positives** in isolation and as one combined diff. See [claim coverage](docs/claims.md) for test boundaries.
+
+[Claim evidence](docs/claims.md) · [Benign corpus](docs/fp-corpus.md) · [Facts sheet](docs/public-facts-sheet.md) · [Agent skill](SKILL.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
 ---
 

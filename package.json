@@ -7,9 +7,9 @@
   "author": "Sina Estavi",
   "repository": {
     "type": "git",
-    "url": "https://github.com/SinaEstavi/diffveil.git"
+    "url": "git+https://github.com/SinaEstavi/diffveil.git"
   },
-  "homepage": "https://sinaestavi.com/lab/",
+  "homepage": "https://github.com/SinaEstavi/diffveil#readme",
   "bugs": {
     "url": "https://github.com/SinaEstavi/diffveil/issues"
   },
@@ -18,7 +18,10 @@
     "coding-agent",
     "claude-code",
     "codex",
+    "stop-hook",
     "regression",
+    "pre-completion-gate",
+    "github-action",
     "sarif",
     "mcp",
     "ci-gate",
@@ -41,11 +44,14 @@
   },
   "files": [
     "dist",
-    "docs",
+    "docs/claims.md",
+    "docs/fp-corpus.md",
+    "docs/public-facts-sheet.md",
     "fixtures",
     "bench",
     "LICENSE",
     "README.md",
+    "SECURITY.md",
     "SKILL.md",
     "agents.json",
     "llms.txt",

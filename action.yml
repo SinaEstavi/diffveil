@@ -1,0 +1,202 @@
+name: "diffveil — Silent Regression & Deletion Gate"
+description: "Catch silent export, route, test, and config deletions offline before merge. Zero runtime deps, SARIF 2.1.0 output."
+author: "Sina Estavi"
+
+branding:
+  icon: "shield"
+  color: "orange"
+
+inputs:
+  base:
+    description: "Git base ref or commit SHA (passed to --base). Requires Git >=2.44."
+    required: false
+    default: ""
+  head:
+    description: "Git head ref or commit SHA (passed to --head; requires base)."
+    required: false
+    default: ""
+  staged:
+    description: "Check staged index contents only (passed to --staged)."
+    required: false
+    default: "false"
+  diff-file:
+    description: "Path to a unified diff file instead of Git mode (passed to --diff-file)."
+    required: false
+    default: ""
+  snapshots:
+    description: "Path to a JSON snapshots file instead of Git mode (passed to --snapshots)."
+    required: false
+    default: ""
+  allow:
+    description: "Newline-separated root-relative allow globs (each passed to --allow)."
+    required: false
+    default: ""
+  deny:
+    description: "Newline-separated root-relative deny globs (each passed to --deny)."
+    required: false
+    default: ""
+  allow-sensitive:
+    description: "Lift implicit denial of sensitive dotfiles/workflows when allowlist is set (--allow-sensitive)."
+    required: false
+    default: "false"
+  config:
+    description: "Path to a trusted policy JSON file outside the PR diff (passed to --config)."
+    required: false
+    default: ""
+  max-delete-ratio:
+    description: "Maximum nonblank line deletion ratio in [0, 1] for DV008 (passed to --max-delete-ratio)."
+    required: false
+    default: ""
+  min-lines:
+    description: "Minimum nonblank line count for DV008 (passed to --min-lines)."
+    required: false
+    default: ""
+  fail-on:
+    description: "Minimum severity to fail on: error, warn, or info (passed to --fail-on)."
+    required: false
+    default: "error"
+  format:
+    description: "Console output format: text, json, or sarif (passed to --format)."
+    required: false
+    default: "text"
+  require-full:
+    description: "Exit 2 on any incomplete coverage (passed to --require-full)."
+    required: false
+    default: "false"
+  no-snippets:
+    description: "Omit source code snippets from output (passed to --no-snippets)."
+    required: false
+    default: "false"
+  sarif-file:
+    description: "Optional file path to write SARIF 2.1.0 JSON for GitHub Code Scanning upload."
+    required: false
+    default: ""
+  working-directory:
+    description: "Directory in which to execute diffveil."
+    required: false
+    default: "."
+  node-version:
+    description: "Node.js version (>=22.13.0) to use when running diffveil."
+    required: false
+    default: "22"
+
+outputs:
+  exit-code:
+    description: "Exit code returned by diffveil check (0=pass, 1=findings, 2=error)."
+    value: ${{ steps.run.outputs.exit-code }}
+  sarif-file:
+    description: "Path to the generated SARIF 2.1.0 file when sarif-file input is set and check succeeds or reports findings."
+    value: ${{ steps.run.outputs.sarif-file }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Run diffveil check
+      id: run
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_BASE: ${{ inputs.base }}
+        INPUT_HEAD: ${{ inputs.head }}
+        INPUT_STAGED: ${{ inputs.staged }}
+        INPUT_DIFF_FILE: ${{ inputs.diff-file }}
+        INPUT_SNAPSHOTS: ${{ inputs.snapshots }}
+        INPUT_ALLOW: ${{ inputs.allow }}
+        INPUT_DENY: ${{ inputs.deny }}
+        INPUT_ALLOW_SENSITIVE: ${{ inputs.allow-sensitive }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_MAX_DELETE_RATIO: ${{ inputs.max-delete-ratio }}
+        INPUT_MIN_LINES: ${{ inputs.min-lines }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_REQUIRE_FULL: ${{ inputs.require-full }}
+        INPUT_NO_SNIPPETS: ${{ inputs.no-snippets }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+      run: |
+        set -euo pipefail
+
+        if [ -f "$ACTION_PATH/dist/cli.js" ]; then
+          CLI="$ACTION_PATH/dist/cli.js"
+        else
+          BUILD_DIR="${RUNNER_TEMP:-/tmp}/diffveil-action-build"
+          rm -rf "$BUILD_DIR"
+          mkdir -p "$BUILD_DIR"
+          cp "$ACTION_PATH/package.json" "$ACTION_PATH/package-lock.json" "$ACTION_PATH/tsconfig.json" "$BUILD_DIR/"
+          cp -R "$ACTION_PATH/src" "$BUILD_DIR/src"
+          (cd "$BUILD_DIR" && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && npm run build >/dev/null)
+          CLI="$BUILD_DIR/dist/cli.js"
+        fi
+
+        cd "$INPUT_WORKING_DIRECTORY"
+
+        base_args=(check)
+        if [ -n "$INPUT_BASE" ]; then base_args+=(--base "$INPUT_BASE"); fi
+        if [ -n "$INPUT_HEAD" ]; then base_args+=(--head "$INPUT_HEAD"); fi
+        if [ "$INPUT_STAGED" = "true" ]; then base_args+=(--staged); fi
+        if [ -n "$INPUT_DIFF_FILE" ]; then base_args+=(--diff-file "$INPUT_DIFF_FILE"); fi
+        if [ -n "$INPUT_SNAPSHOTS" ]; then base_args+=(--snapshots "$INPUT_SNAPSHOTS"); fi
+        if [ -n "$INPUT_ALLOW" ]; then
+          while IFS= read -r line || [ -n "$line" ]; do
+            line="${line%$'\r'}"
+            if [ -n "$line" ]; then base_args+=(--allow "$line"); fi
+          done <<< "$INPUT_ALLOW"
+        fi
+        if [ -n "$INPUT_DENY" ]; then
+          while IFS= read -r line || [ -n "$line" ]; do
+            line="${line%$'\r'}"
+            if [ -n "$line" ]; then base_args+=(--deny "$line"); fi
+          done <<< "$INPUT_DENY"
+        fi
+        if [ "$INPUT_ALLOW_SENSITIVE" = "true" ]; then base_args+=(--allow-sensitive); fi
+        if [ -n "$INPUT_CONFIG" ]; then base_args+=(--config "$INPUT_CONFIG"); fi
+        if [ -n "$INPUT_MAX_DELETE_RATIO" ]; then base_args+=(--max-delete-ratio "$INPUT_MAX_DELETE_RATIO"); fi
+        if [ -n "$INPUT_MIN_LINES" ]; then base_args+=(--min-lines "$INPUT_MIN_LINES"); fi
+        if [ -n "$INPUT_FAIL_ON" ]; then base_args+=(--fail-on "$INPUT_FAIL_ON"); fi
+        if [ "$INPUT_REQUIRE_FULL" = "true" ]; then base_args+=(--require-full); fi
+        if [ "$INPUT_NO_SNIPPETS" = "true" ]; then base_args+=(--no-snippets); fi
+
+        fmt="${INPUT_FORMAT:-text}"
+        rc=0
+        sarif_out=""
+
+        if [ -n "$INPUT_SARIF_FILE" ] && [ "$fmt" = "sarif" ]; then
+          tmp_sarif="$(mktemp "${RUNNER_TEMP:-/tmp}/diffveil-sarif.XXXXXX")"
+          node "$CLI" "${base_args[@]}" --format sarif >"$tmp_sarif" || rc=$?
+          if [ "$rc" -eq 0 ] || [ "$rc" -eq 1 ]; then
+            mkdir -p "$(dirname "$INPUT_SARIF_FILE")"
+            mv "$tmp_sarif" "$INPUT_SARIF_FILE"
+            sarif_out="$(cd "$(dirname "$INPUT_SARIF_FILE")" && pwd)/$(basename "$INPUT_SARIF_FILE")"
+          else
+            rm -f "$tmp_sarif"
+          fi
+        else
+          node "$CLI" "${base_args[@]}" --format "$fmt" || rc=$?
+          if [ -n "$INPUT_SARIF_FILE" ] && { [ "$rc" -eq 0 ] || [ "$rc" -eq 1 ]; }; then
+            tmp_sarif="$(mktemp "${RUNNER_TEMP:-/tmp}/diffveil-sarif.XXXXXX")"
+            sarif_rc=0
+            node "$CLI" "${base_args[@]}" --format sarif >"$tmp_sarif" || sarif_rc=$?
+            if [ "$sarif_rc" -eq 0 ] || [ "$sarif_rc" -eq 1 ]; then
+              mkdir -p "$(dirname "$INPUT_SARIF_FILE")"
+              mv "$tmp_sarif" "$INPUT_SARIF_FILE"
+              sarif_out="$(cd "$(dirname "$INPUT_SARIF_FILE")" && pwd)/$(basename "$INPUT_SARIF_FILE")"
+            else
+              rm -f "$tmp_sarif"
+              rc="$sarif_rc"
+            fi
+          fi
+        fi
+
+        if [ -n "${GITHUB_OUTPUT:-}" ]; then
+          {
+            echo "exit-code=$rc"
+            echo "sarif-file=$sarif_out"
+          } >> "$GITHUB_OUTPUT"
+        fi
+
+        exit "$rc"
