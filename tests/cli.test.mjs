@@ -90,7 +90,9 @@ test("offline npm pack consumer imports public API and executes installed bin",t
   const npm = (cwd,...args)=>execFileSync("npm", [...args,"--offline","--ignore-scripts","--no-audit","--no-fund"],{
     cwd,encoding:"utf8",env:{...process.env,npm_config_cache:join(dir,"cache"),npm_config_offline:"true"},
   });
-  const [packed] = JSON.parse(npm(process.cwd(),"pack","--json","--pack-destination",dir));
+  const parsed = JSON.parse(npm(process.cwd(),"pack","--json","--pack-destination",dir));
+  const packed = Array.isArray(parsed) ? parsed[0] : parsed;
+  assert.ok(packed && typeof packed.filename === "string");
   assert.equal(packed.version,"0.1.1");
   const lock = JSON.parse(readFileSync("package-lock.json"));
   assert.equal(lock.version,packed.version);
